@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ESP32 | Monitor de Motor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div>
+        <h1>Monitor de Motor</h1>
+        <p class="subtitle">Nodo ESP32-WROOM-32 · ID: MOT-01</p>
+      </div>
+      <div class="status">
+        <span class="dot"></span>
+        <span>En línea</span>
+      </div>
+    </header>
+
+    <section class="grid">
+      <article class="card">
+        <div class="card-header">
+          <span class="label">Temperatura</span>
+          <span class="tag ok">Normal</span>
+        </div>
+        <p class="value">64.8 <span class="unit">°C</span></p>
+        <div class="bar">
+          <div class="fill fill-temp"></div>
+        </div>
+        <p class="meta">Rango óptimo: 40 °C – 75 °C</p>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <span class="label">Humedad ambiental</span>
+          <span class="tag ok">Estable</span>
+        </div>
+        <p class="value">43.2 <span class="unit">%</span></p>
+        <div class="bar">
+          <div class="fill fill-hum"></div>
+        </div>
+        <p class="meta">Rango óptimo: 30 % – 60 %</p>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <span class="label">Vibración (RMS)</span>
+          <span class="tag warn">Moderada</span>
+        </div>
+        <p class="value">3.4 <span class="unit">mm/s</span></p>
+        <div class="bar">
+          <div class="fill fill-vib"></div>
+        </div>
+        <p class="meta">Umbral de alerta: &gt; 4.5 mm/s</p>
+      </article>
+    </section>
+
+    <section class="panel">
+      <h2>Últimas lecturas simuladas</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Hora</th>
+            <th>Temperatura</th>
+            <th>Humedad</th>
+            <th>Vibración</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>11:25:00</td>
+            <td>64.8 °C</td>
+            <td>43.2 %</td>
+            <td>3.4 mm/s</td>
+            <td>Operativo</td>
+          </tr>
+          <tr>
+            <td>11:24:30</td>
+            <td>64.5 °C</td>
+            <td>43.5 %</td>
+            <td>3.1 mm/s</td>
+            <td>Operativo</td>
+          </tr>
+          <tr>
+            <td>11:24:00</td>
+            <td>63.9 °C</td>
+            <td>43.8 %</td>
+            <td>2.8 mm/s</td>
+            <td>Operativo</td>
+          </tr>
+          <tr>
+            <td>11:23:30</td>
+            <td>63.4 °C</td>
+            <td>44.0 %</td>
+            <td>2.7 mm/s</td>
+            <td>Operativo</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer class="footer">
+      <span>IP local: 192.168.1.45</span>
+      <span>Frecuencia de muestreo: 30 s</span>
+    </footer>
+  </main>
+</body>
+</html>
