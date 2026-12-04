@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ESP32 | Simulación Motor 3D</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .viewport-wrapper {
+      position: relative;
+      width: 100%;
+      height: 460px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: grab;
+    }
+
+    .viewport-wrapper:active {
+      cursor: grabbing;
+    }
+
+    .hint {
+      position: absolute;
+      bottom: 0.75rem;
+      left: 1rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .control-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .control-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+    }
+
+    .control-top span:first-child {
+      color: var(--muted);
+    }
+
+    .control-top span:last-child {
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--hum);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div>
+        <h1>Simulación 3D · Motor</h1>
+        <p class="subtitle">Modelo interactivo · Nodo MOT-01</p>
+      </div>
+      <div class="header-right">
+        <a href="index.html" class="btn-link">← Volver al monitor</a>
+      </div>
+    </header>
+
+    <section class="viewport-wrapper" id="canvas-container">
+      <span class="hint">Arrastra para rotar · Rueda para zoom</span>
+    </section>
+
+    <section class="panel controls">
+      <div class="control-item">
+        <div class="control-top">
+          <span>Velocidad (RPM)</span>
+          <span id="rpm-val">1450 RPM</span>
+        </div>
+        <input type="range" id="rpm" min="0" max="3600" value="1450" step="50">
+      </div>
+
+      <div class="control-item">
+        <div class="control-top">
+          <span>Vibración (RMS)</span>
+          <span id="vib-val">3.4 mm/s</span>
+        </div>
+        <input type="range" id="vib" min="0" max="10" value="3.4" step="0.1">
+      </div>
+
+      <div class="control-item">
+        <div class="control-top">
+          <span>Temperatura carcasa</span>
+          <span id="temp-val">64.8 °C</span>
+        </div>
+        <input type="range" id="temp" min="25" max="110" value="64.8" step="0.5">
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x16191f);
+
+    const camera = new THREE.PerspectiveCamera(
+      45,
+      container.clientWidth / container.clientHeight,
+      0.1,
+      100
+    );
+    camera.position.set(4.2, 2.6, 4.8);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    // Iluminación
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.1);
+    keyLight.position.set(5, 8, 6);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x56b6c2, 0.5);
+    rimLight.position.set(-5, 3, -4);
+    scene.add(rimLight);
+
+    // Rejilla de referencia
+    const grid = new THREE.GridHelper(10, 20, 0x2a303c, 0x1e222b);
+    grid.position.y = -1.25;
+    scene.add(grid);
+
+    // Grupo principal del motor
+    const motorGroup = new THREE.Group();
+    scene.add(motorGroup);
+
+    // Materiales
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x2c3340,
+      metalness: 0.65,
+      roughness: 0.35,
+      emissive: new THREE.Color(0x000000)
+    });
+    const darkMat = new THREE.MeshStandardMaterial({
+      color: 0x1d2129,
+      metalness: 0.5,
+      roughness: 0.5
+    });
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0xb8c2d1,
+      metalness: 0.85,
+      roughness: 0.2
+    });
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: 0x56b6c2,
+      metalness: 0.4,
+      roughness: 0.4
+    });
+
+    // Estator (cuerpo principal)
+    const stator = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.0, 1.0, 2.2, 32),
+      bodyMat
+    );
+    stator.rotation.z = Math.PI / 2;
+    motorGroup.add(stator);
+
+    // Aletas de enfriamiento
+    const finCount = 16;
+    for (let i = 0; i < finCount; i++) {
+      const angle = (i / finCount) * Math.PI * 2;
+      const fin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.9, 0.05, 0.22),
+        bodyMat
+      );
+      fin.position.y = Math.cos(angle) * 1.03;
+      fin.position.z = Math.sin(angle) * 1.03;
+      fin.rotation.x = -angle;
+      motorGroup.add(fin);
+    }
+
+    // Tapas delantera y trasera
+    const frontCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.82, 1.0, 0.35, 32),
+      darkMat
+    );
+    frontCap.rotation.z = -Math.PI / 2;
+    frontCap.position.x = 1.25;
+    motorGroup.add(frontCap);
+
+    const rearCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.92, 1.0, 0.5, 32),
+      darkMat
+    );
+    rearCap.rotation.z = Math.PI / 2;
+    rearCap.position.x = -1.35;
+    motorGroup.add(rearCap);
+
+    // Caja de bornes superior
+    const terminalBox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.75, 0.35, 0.75),
+      darkMat
+    );
+    terminalBox.position.set(0.1, 1.18, 0);
+    motorGroup.add(terminalBox);
+
+    // Base de montaje
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(2.0, 0.14, 1.7),
+      darkMat
+    );
+    base.position.set(0, -1.12, 0);
+    motorGroup.add(base);
+
+    // Eje giratorio + acople indicador
+    const shaftGroup = new THREE.Group();
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.18, 1.1, 24),
+      steelMat
+    );
+    shaft.rotation.z = Math.PI / 2;
+    shaft.position.x = 1.9;
+    shaftGroup.add(shaft);
+
+    const keyway = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 0.08, 0.08),
+      accentMat
+    );
+    keyway.position.set(2.05, 0.18, 0);
+    shaftGroup.add(keyway);
+
+    motorGroup.add(shaftGroup);
+
+    // Controles de cámara (arrastre y zoom)
+    let isDragging = false;
+    let prevX = 0, prevY = 0;
+    let rotY = 0.7, rotX = 0.35, radius = 6.2;
+
+    const updateCamera = () => {
+      camera.position.x = radius * Math.sin(rotY) * Math.cos(rotX);
+      camera.position.y = radius * Math.sin(rotX);
+      camera.position.z = radius * Math.cos(rotY) * Math.cos(rotX);
+      camera.lookAt(0, 0, 0);
+    };
+    updateCamera();
+
+    container.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => isDragging = false);
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      rotY -= (e.clientX - prevX) * 0.008;
+      rotX = Math.max(-0.4, Math.min(1.2, rotX + (e.clientY - prevY) * 0.008));
+      prevX = e.clientX;
+      prevY = e.clientY;
+      updateCamera();
+    });
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      radius = Math.max(3.2, Math.min(10, radius + e.deltaY * 0.004));
+      updateCamera();
+    }, { passive: false });
+
+    // Controles de simulación
+    const rpmInput = document.getElementById('rpm');
+    const vibInput = document.getElementById('vib');
+    const tempInput = document.getElementById('temp');
+
+    const rpmVal = document.getElementById('rpm-val');
+    const vibVal = document.getElementById('vib-val');
+    const tempVal = document.getElementById('temp-val');
+
+    rpmInput.addEventListener('input', () => rpmVal.textContent = `${rpmInput.value} RPM`);
+    vibInput.addEventListener('input', () => vibVal.textContent = `${Number(vibInput.value).toFixed(1)} mm/s`);
+    tempInput.addEventListener('input', () => tempVal.textContent = `${Number(tempInput.value).toFixed(1)} °C`);
+
+    // Bucle de animación
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+
+      // Rotación del eje proporcional a RPM
+      const rpm = Number(rpmInput.value);
+      shaftGroup.rotation.x += (rpm / 60) * Math.PI * 2 * dt * 0.15;
+
+      // Vibración proporcional a mm/s
+      const vib = Number(vibInput.value);
+      const amp = vib * 0.004;
+      motorGroup.position.x = (Math.random() - 0.5) * amp;
+      motorGroup.position.y = (Math.random() - 0.5) * amp;
+      motorGroup.position.z = (Math.random() - 0.5) * amp;
+
+      // Efecto térmico en la carcasa a partir de 65 °C
+      const temp = Number(tempInput.value);
+      const heat = Math.max(0, Math.min(1, (temp - 65) / 45));
+      bodyMat.emissive.setRGB(heat * 0.65, heat * 0.12, heat * 0.08);
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // Ajuste responsivo
+    window.addEventListener('resize', () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+  </script>
+</body>
+</html>
